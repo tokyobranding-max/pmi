@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PMI 工数計算ツール — Volta Style</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F5F0E8;
+  --surface:#FDFAF4;
+  --border:#E8E0D0;
+  --text:#2C2C2A;
+  --text-sub:#7A7469;
+  --text-hint:#B0A898;
+  --c1:#F2C94C;
+  --c2:#E07A5F;
+  --c3:#D4537E;
+  --c4:#6DBFA0;
+  --c5:#2D7F6E;
+  --c6:#3D5A5A;
+  --c7:#B5C4B1;
+  --c8:#C9B99A;
+}
+body{font-family:"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);font-size:13px;min-height:100vh}
+.root{padding:24px 20px;max-width:900px;margin:0 auto}
+
+.header{margin-bottom:24px}
+.brand{font-size:11px;font-weight:700;letter-spacing:.12em;color:var(--text-sub);text-transform:uppercase;margin-bottom:10px}
+.headline{font-size:22px;font-weight:300;color:var(--text);line-height:1.3}
+.headline strong{font-weight:700}
+.header-sub{font-size:11px;color:var(--text-hint);margin-top:4px;letter-spacing:.04em;text-transform:uppercase}
+
+.total-row{display:flex;align-items:stretch;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.total-main{background:var(--c6);color:#fff;border-radius:12px;padding:16px 22px;flex:0 0 auto;min-width:150px}
+.total-main-val{font-size:36px;font-weight:700;line-height:1}
+.total-main-lbl{font-size:10px;opacity:.65;margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
+.total-main-sub{font-size:12px;opacity:.75;margin-top:3px}
+.total-kpis{display:flex;gap:10px;flex:1;flex-wrap:wrap}
+.kpi-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 16px;flex:1;min-width:100px;border-top:3px solid var(--c1)}
+.kpi-val{font-size:22px;font-weight:700;line-height:1}
+.kpi-lbl{font-size:9px;color:var(--text-sub);margin-top:4px;letter-spacing:.06em;text-transform:uppercase}
+.kpi-sub{font-size:10px;font-weight:500;margin-top:2px}
+
+.inputs-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:20px}
+.inputs-lbl{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-hint);margin-bottom:12px}
+.inputs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.inp-group{display:flex;flex-direction:column;gap:5px}
+.inp-lbl{font-size:10px;font-weight:600;color:var(--text-sub);letter-spacing:.04em;text-transform:uppercase}
+select{width:100%;border:1px solid var(--border);border-radius:7px;padding:7px 10px;font-size:12px;background:var(--bg);color:var(--text);font-family:inherit;outline:none;cursor:pointer;transition:border .15s}
+select:focus{border-color:var(--c6)}
+
+.section-lbl{font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--text-hint);margin-bottom:12px}
+
+.bars-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.bar-row:last-child{margin-bottom:0}
+.bar-name{font-size:10px;color:var(--text-sub);width:100px;flex-shrink:0;text-align:right;font-weight:500;letter-spacing:.02em}
+.bar-track{flex:1;height:28px;background:var(--bg);border-radius:6px;overflow:hidden;position:relative}
+.bar-fill{height:100%;border-radius:6px;transition:width .55s cubic-bezier(.4,0,.2,1);display:flex;align-items:center;justify-content:flex-end;padding-right:8px;min-width:4px}
+.bar-pct{font-size:11px;color:#fff;font-weight:700}
+.bar-num{font-size:11px;font-weight:700;min-width:44px;text-align:right;color:var(--text)}
+
+.donut-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+.donut-inner{display:grid;grid-template-columns:180px 1fr;gap:20px;align-items:flex-start}
+.donut-fig{position:relative;width:180px;height:180px;flex-shrink:0}
+#donut-canvas{display:block;width:180px;height:180px}
+.donut-center{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;width:80px}
+.donut-cval{font-size:24px;font-weight:700;color:var(--text);line-height:1}
+.donut-clbl{font-size:9px;color:var(--text-hint);margin-top:2px;text-transform:uppercase;letter-spacing:.05em}
+.legend-hdr{display:grid;grid-template-columns:1fr 52px 40px;gap:4px;padding-bottom:6px;border-bottom:1px solid var(--border);margin-bottom:4px}
+.legend-hdr-c{font-size:9px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-hint)}
+.legend-row{display:grid;grid-template-columns:1fr 52px 40px;gap:4px;align-items:center;padding:5px 0;border-bottom:1px solid var(--bg)}
+.legend-row:last-child{border-bottom:none}
+.legend-name-cell{display:flex;align-items:center;gap:6px;min-width:0}
+.legend-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.legend-name{font-size:11px;color:var(--text-sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.legend-v{font-size:12px;font-weight:700;color:var(--text);text-align:right}
+.legend-p{font-size:10px;color:var(--text-hint);text-align:right}
+
+.phase-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.phase-card{border-radius:10px;padding:14px;text-align:center;border:1px solid var(--border);background:var(--surface)}
+.phase-tag{font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.phase-desc{font-size:9px;color:var(--text-hint);margin-bottom:10px;text-transform:uppercase;letter-spacing:.05em}
+.phase-big{font-size:28px;font-weight:700;line-height:1}
+.phase-unit{font-size:9px;color:var(--text-hint);margin-top:2px;text-transform:uppercase;letter-spacing:.05em}
+.phase-pct{font-size:11px;font-weight:600;margin-top:5px}
+
+.note{font-size:10px;color:var(--text-hint);line-height:1.7;border-top:1px solid var(--border);padding-top:10px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="root">
+  <div class="header">
+    <div class="brand">IntegratAI · PMI</div>
+    <div class="headline"><strong>By the Numbers</strong> Post Merger Integration — 工数シミュレーター</div>
+    <div class="header-sub">条件を変えると即座にグラフ・数値が更新されます</div>
+  </div>
+
+  <div class="inputs-wrap">
+    <div class="inputs-lbl">条件入力</div>
+    <div class="inputs-grid">
+      <div class="inp-group">
+        <span class="inp-lbl">企業規模</span>
+        <select id="sel-scale" onchange="calc()">
+          <option value="0">中小企業（〜300名）</option>
+          <option value="1" selected>中規模（300〜1,000名）</option>
+          <option value="2">大企業（1,000名以上）</option>
+        </select>
+      </div>
+      <div class="inp-group">
+        <span class="inp-lbl">統合難易度</span>
+        <select id="sel-diff" onchange="calc()">
+          <option value="0.7">低（同業種・類似文化）</option>
+          <option value="1.0" selected>標準</option>
+          <option value="1.4">高（異業種・文化差大）</option>
+          <option value="1.8">最高（クロスボーダー）</option>
+        </select>
+      </div>
+      <div class="inp-group">
+        <span class="inp-lbl">表示フェーズ</span>
+        <select id="sel-phase" onchange="calc()">
+          <option value="all" selected>全フェーズ合計</option>
+          <option value="p1">P1: Day0〜30</option>
+          <option value="p2">P2: Day31〜100</option>
+          <option value="p3">P3: Day101〜365</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="total-row">
+    <div class="total-main">
+      <div class="total-main-val" id="grand-total">—</div>
+      <div class="total-main-lbl">総工数（人日）</div>
+      <div class="total-main-sub" id="grand-month">— 人月</div>
+    </div>
+    <div class="total-kpis">
+      <div class="kpi-box" style="border-top-color:var(--c1)">
+        <div class="kpi-val" id="kpi-p1" style="color:var(--c2)">—</div>
+        <div class="kpi-lbl">P1: Day0〜30</div>
+        <div class="kpi-sub" style="color:var(--c2)">クイックウィン</div>
+      </div>
+      <div class="kpi-box" style="border-top-color:var(--c4)">
+        <div class="kpi-val" id="kpi-p2" style="color:var(--c5)">—</div>
+        <div class="kpi-lbl">P2: Day31〜100</div>
+        <div class="kpi-sub" style="color:var(--c5)">基盤構築</div>
+      </div>
+      <div class="kpi-box" style="border-top-color:var(--c8)">
+        <div class="kpi-val" id="kpi-p3" style="color:var(--c6)">—</div>
+        <div class="kpi-lbl">P3: Day101〜365</div>
+        <div class="kpi-sub" style="color:var(--c6)">完全統合</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bars-wrap">
+    <div class="section-lbl">領域別工数（人日）</div>
+    <div id="bar-area"></div>
+  </div>
+
+  <div class="donut-wrap">
+    <div class="section-lbl">領域別構成比</div>
+    <div class="donut-inner">
+      <div class="donut-fig">
+        <canvas id="donut-canvas" width="360" height="360"></canvas>
+        <div class="donut-center">
+          <div class="donut-cval" id="d-val">—</div>
+          <div class="donut-clbl">人日</div>
+        </div>
+      </div>
+      <div>
+        <div class="legend-hdr">
+          <div class="legend-hdr-c">領域</div>
+          <div class="legend-hdr-c" style="text-align:right">工数</div>
+          <div class="legend-hdr-c" style="text-align:right">比率</div>
+        </div>
+        <div id="legend-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="phase-grid">
+    <div class="phase-card" style="border-top:3px solid var(--c2)">
+      <div class="phase-tag" style="color:var(--c2)">P1 · Day 0〜30</div>
+      <div class="phase-desc">クイックウィン</div>
+      <div class="phase-big" id="ph1-val" style="color:var(--c2)">—</div>
+      <div class="phase-unit">人日</div>
+      <div class="phase-pct" id="ph1-pct" style="color:var(--c2)">—</div>
+    </div>
+    <div class="phase-card" style="border-top:3px solid var(--c5)">
+      <div class="phase-tag" style="color:var(--c5)">P2 · Day 31〜100</div>
+      <div class="phase-desc">基盤構築（最大）</div>
+      <div class="phase-big" id="ph2-val" style="color:var(--c5)">—</div>
+      <div class="phase-unit">人日</div>
+      <div class="phase-pct" id="ph2-pct" style="color:var(--c5)">—</div>
+    </div>
+    <div class="phase-card" style="border-top:3px solid var(--c6)">
+      <div class="phase-tag" style="color:var(--c6)">P3 · Day 101〜365</div>
+      <div class="phase-desc">完全統合</div>
+      <div class="phase-big" id="ph3-val" style="color:var(--c6)">—</div>
+      <div class="phase-unit">人日</div>
+      <div class="phase-pct" id="ph3-pct" style="color:var(--c6)">—</div>
+    </div>
+  </div>
+
+  <div class="note">
+    ※ 工数は実務ベンチマーク参考値。人月換算：人日 ÷ 20（稼働日）÷ チーム人数。例）500人日 ÷ 20 ÷ 5名 = 5ヶ月。<br>
+    ※ クロスボーダーM&Aでは法務・ITコストが1.5〜2倍になる傾向があります。
+  </div>
+</div>
+
+<script>
+const PALETTE=['#F2C94C','#E07A5F','#D4537E','#6DBFA0','#2D7F6E','#3D5A5A','#C9B99A','#B5C4B1'];
+const DOMAINS=[
+  {name:'PMOガバナンス',    color:PALETTE[5], p1:[8,15,30],   p2:[30,60,120],  p3:[13,28,55]},
+  {name:'人事・組織',       color:PALETTE[1], p1:[15,32,70],  p2:[35,73,145],  p3:[14,32,63]},
+  {name:'財務・経理',       color:PALETTE[3], p1:[8,15,30],   p2:[38,80,158],  p3:[8,15,30]},
+  {name:'ITシステム',       color:PALETTE[2], p1:[18,40,90],  p2:[63,148,338], p3:[10,25,60]},
+  {name:'法務・コンプラ',   color:PALETTE[6], p1:[10,20,40],  p2:[22,46,92],   p3:[5,10,20]},
+  {name:'事業・営業',       color:PALETTE[0], p1:[8,16,32],   p2:[32,67,145],  p3:[23,48,103]},
+  {name:'業務オペレーション',color:PALETTE[4], p1:[8,16,35],   p2:[26,58,126],  p3:[16,34,72]},
+  {name:'コミュニケーション',color:PALETTE[7], p1:[14,28,56],  p2:[18,36,72],   p3:[0,0,0]},
+];
+
+function calc(){
+  const si=parseInt(document.getElementById('sel-scale').value);
+  const df=parseFloat(document.getElementById('sel-diff').value);
+  const pf=document.getElementById('sel-phase').value;
+  const data=DOMAINS.map(d=>{
+    const p1=Math.round(d.p1[si]*df);
+    const p2=Math.round(d.p2[si]*df);
+    const p3=Math.round(d.p3[si]*df);
+    const total=p1+p2+p3;
+    const shown=pf==='all'?total:pf==='p1'?p1:pf==='p2'?p2:p3;
+    return{...d,p1,p2,p3,total,shown};
+  });
+  const totP1=data.reduce((s,d)=>s+d.p1,0);
+  const totP2=data.reduce((s,d)=>s+d.p2,0);
+  const totP3=data.reduce((s,d)=>s+d.p3,0);
+  const grand=totP1+totP2+totP3;
+  const shown=pf==='all'?grand:pf==='p1'?totP1:pf==='p2'?totP2:totP3;
+
+  document.getElementById('grand-total').textContent=shown.toLocaleString();
+  document.getElementById('grand-month').textContent='≈ '+Math.round(shown/20)+' 人月';
+  document.getElementById('kpi-p1').textContent=totP1.toLocaleString();
+  document.getElementById('kpi-p2').textContent=totP2.toLocaleString();
+  document.getElementById('kpi-p3').textContent=totP3.toLocaleString();
+  document.getElementById('ph1-val').textContent=totP1.toLocaleString();
+  document.getElementById('ph2-val').textContent=totP2.toLocaleString();
+  document.getElementById('ph3-val').textContent=totP3.toLocaleString();
+  document.getElementById('ph1-pct').textContent=grand?Math.round(totP1/grand*100)+'%':'—';
+  document.getElementById('ph2-pct').textContent=grand?Math.round(totP2/grand*100)+'%':'—';
+  document.getElementById('ph3-pct').textContent=grand?Math.round(totP3/grand*100)+'%':'—';
+  document.getElementById('d-val').textContent=shown.toLocaleString();
+
+  const sorted=[...data].sort((a,b)=>b.shown-a.shown);
+  const maxShown=Math.max(...sorted.map(d=>d.shown),1);
+
+  document.getElementById('bar-area').innerHTML=sorted.map(d=>{
+    const pct=Math.max(d.shown/maxShown*100,0);
+    const sharePct=shown?Math.round(d.shown/shown*100):0;
+    return`<div class="bar-row">
+      <span class="bar-name">${d.name.length>9?d.name.slice(0,8)+'…':d.name}</span>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${d.color}">
+          <span class="bar-pct">${d.shown>15?sharePct+'%':''}</span>
+        </div>
+      </div>
+      <span class="bar-num">${d.shown.toLocaleString()}</span>
+    </div>`;
+  }).join('');
+
+  document.getElementById('legend-list').innerHTML=sorted.map(d=>`
+    <div class="legend-row">
+      <div class="legend-name-cell">
+        <div class="legend-swatch" style="background:${d.color}"></div>
+        <span class="legend-name" title="${d.name}">${d.name}</span>
+      </div>
+      <div class="legend-v">${d.shown.toLocaleString()}</div>
+      <div class="legend-p">${shown?Math.round(d.shown/shown*100)+'%':'—'}</div>
+    </div>`).join('');
+
+  drawDonut(sorted,shown);
+}
+
+function drawDonut(sorted,total){
+  const canvas=document.getElementById('donut-canvas');
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=360*dpr;canvas.height=360*dpr;
+  canvas.style.width='180px';canvas.style.height='180px';
+  const ctx=canvas.getContext('2d');
+  ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,360,360);
+  const cx=180,cy=180,ro=160,ri=96,gap=0.022;
+  if(!total){
+    ctx.strokeStyle='#E8E0D0';ctx.lineWidth=ro-ri;
+    ctx.beginPath();ctx.arc(cx,cy,(ro+ri)/2,0,Math.PI*2);ctx.stroke();
+    return;
+  }
+  let angle=-Math.PI/2;
+  sorted.forEach(d=>{
+    if(!d.shown)return;
+    const sw=d.shown/total*Math.PI*2;
+    ctx.beginPath();
+    ctx.moveTo(cx+Math.cos(angle+gap)*ri,cy+Math.sin(angle+gap)*ri);
+    ctx.arc(cx,cy,ro,angle+gap,angle+sw-gap);
+    ctx.arc(cx,cy,ri,angle+sw-gap,angle+gap,true);
+    ctx.closePath();
+    ctx.fillStyle=d.color;
+    ctx.fill();
+    angle+=sw;
+  });
+  ctx.fillStyle='#FDFAF4';
+  ctx.beginPath();ctx.arc(cx,cy,ri-2,0,Math.PI*2);ctx.fill();
+}
+
+calc();
+</script>
+</body>
+</html>
